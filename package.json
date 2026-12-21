@@ -1,0 +1,11 @@
+{
+  "name": "umbralia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "UMBRALIA - Metroidvania 2D original. Motor HTML5 Canvas sin dependencias.",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}
