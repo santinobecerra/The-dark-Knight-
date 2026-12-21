@@ -150,7 +150,7 @@ export class Game {
   }
 
   spawnProjectile(x, y, vx, vy, damage, poison = false, tinta = false, friendly = false, options = {}) {
-    this.projectiles.push({
+    const projectile = {
       x,
       y,
       w: options.w || 4,
@@ -166,7 +166,10 @@ export class Game {
       homing: options.homing || false,
       color: options.color || null,
       target: options.target || null,
-    });
+      shape: options.shape || 'square',
+    };
+    this.projectiles.push(projectile);
+    return projectile;
   }
 
   relicKey(pk) {
@@ -377,7 +380,6 @@ export class Game {
     for (const pr of this.projectiles) {
       if (pr.poison) pr.vy += 400 * dt;
       if (pr.gravity) pr.vy += pr.gravity * dt;
-      // Trayectoria curva: rotar la velocidad
       if (pr.curve) {
         const angle = pr.curve * dt;
         const cos = Math.cos(angle);
@@ -387,7 +389,6 @@ export class Game {
         pr.vx = newVx;
         pr.vy = newVy;
       }
-      // Homing: seguir al objetivo
       if (pr.homing && pr.target && !pr.target.dead) {
         const dx = pr.target.x + pr.target.w / 2 - (pr.x + pr.w / 2);
         const dy = pr.target.y + pr.target.h / 2 - (pr.y + pr.h / 2);
@@ -724,26 +725,24 @@ export class Game {
       ctx.fillStyle = color;
       ctx.fillRect(e.x, e.y, e.w, e.h);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffd7a1';
-      ctx.fillRect(e.x + (e.vx >= 0 ? e.w - 4 : 1), e.y + 2, 2, 2);
+      if (e.type !== 'seraph') {
+        ctx.fillStyle = '#ffd7a1';
+        ctx.fillRect(e.x + (e.vx >= 0 ? e.w - 4 : 1), e.y + 2, 2, 2);
+      }
     }
 
-    // Renderizado detallado de Seraph, el Dios Angelical
     for (const e of this.room.enemies) {
       if (e.type !== 'seraph' || e.dead) continue;
       const cx = e.x + e.w / 2;
       const cy = e.y + e.h / 2;
 
-      // Alas angelicales (doradas y blancas)
       ctx.fillStyle = '#ffd700';
-      // Ala izquierda
       ctx.beginPath();
       ctx.moveTo(cx - 4, cy - 8);
       ctx.lineTo(cx - 24, cy - 16);
       ctx.lineTo(cx - 20, cy + 4);
       ctx.closePath();
       ctx.fill();
-      // Ala derecha
       ctx.beginPath();
       ctx.moveTo(cx + 4, cy - 8);
       ctx.lineTo(cx + 24, cy - 16);
@@ -751,7 +750,6 @@ export class Game {
       ctx.closePath();
       ctx.fill();
 
-      // Plumas blancas superpuestas
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.moveTo(cx - 4, cy - 6);
@@ -766,24 +764,20 @@ export class Game {
       ctx.closePath();
       ctx.fill();
 
-      // Corona de tres puntas (dorada)
       ctx.fillStyle = '#ffd700';
       const crownY = e.y - 6;
-      // Punta central
       ctx.beginPath();
       ctx.moveTo(cx - 3, crownY + 6);
       ctx.lineTo(cx, crownY - 4);
       ctx.lineTo(cx + 3, crownY + 6);
       ctx.closePath();
       ctx.fill();
-      // Punta izquierda
       ctx.beginPath();
       ctx.moveTo(cx - 8, crownY + 6);
       ctx.lineTo(cx - 6, crownY);
       ctx.lineTo(cx - 4, crownY + 6);
       ctx.closePath();
       ctx.fill();
-      // Punta derecha
       ctx.beginPath();
       ctx.moveTo(cx + 4, crownY + 6);
       ctx.lineTo(cx + 6, crownY);
@@ -791,54 +785,82 @@ export class Game {
       ctx.closePath();
       ctx.fill();
 
-      // Corazón completamente negro en la cara
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 3; i++) {
+        const featherY = e.y + 22 + i * 5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, featherY);
+        ctx.lineTo(cx, featherY + 4);
+        ctx.lineTo(cx + 7, featherY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       ctx.fillStyle = '#000000';
       ctx.beginPath();
-      ctx.arc(cx, e.y + 12, 6, 0, Math.PI * 2);
+      ctx.moveTo(cx, e.y + 18);
+      ctx.bezierCurveTo(cx - 12, e.y + 10, cx - 8, e.y + 3, cx - 3, e.y + 5);
+      ctx.bezierCurveTo(cx - 1, e.y + 6, cx, e.y + 7, cx, e.y + 8);
+      ctx.bezierCurveTo(cx, e.y + 7, cx + 1, e.y + 6, cx + 3, e.y + 5);
+      ctx.bezierCurveTo(cx + 8, e.y + 3, cx + 12, e.y + 10, cx, e.y + 18);
+      ctx.closePath();
       ctx.fill();
 
-      // Dos ojos amarillos dentro del corazón negro
       ctx.fillStyle = '#ffd700';
       ctx.fillRect(cx - 3, e.y + 10, 2, 2);
       ctx.fillRect(cx + 1, e.y + 10, 2, 2);
     }
 
-    // Renderizado de líneas de advertencia (negras) y rayos activos
     for (const e of this.room.enemies) {
       if (e.type !== 'seraph' || e.dead) continue;
+      const originX = e.x + e.w / 2;
+      const originY = e.y + e.h / 2;
       if (e.warningPhase === 'warning' || e.warningPhase === 'active') {
-        for (const line of e.activeWarningLines) {
+        for (const line of e.warningLines) {
           if (e.warningPhase === 'warning') {
-            // Línea negra de advertencia
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(line.x - 1, line.y - 20, 2, 40);
-            ctx.fillRect(line.x - 20, line.y - 1, 40, 2);
-          } else if (e.warningPhase === 'active' && line.active && line.life > 0) {
-            // Rayo de luz dorado/blanco
-            const alpha = Math.min(1, line.life);
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = '#ffd700';
-            ctx.fillRect(line.x - 2, line.y - 24, 4, 48);
-            ctx.fillRect(line.x - 24, line.y - 2, 48, 4);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(line.x - 1, line.y - 20, 2, 40);
-            ctx.fillRect(line.x - 20, line.y - 1, 40, 2);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(originX, originY);
+            ctx.lineTo(line.x, line.y);
+            ctx.stroke();
+          } else if (line.visible) {
+            ctx.globalAlpha = Math.min(1, line.timer * 2);
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(originX, originY);
+            ctx.lineTo(line.x, line.y);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(originX, originY);
+            ctx.lineTo(line.x, line.y);
+            ctx.stroke();
             ctx.globalAlpha = 1;
           }
         }
       }
 
-      // Rayo horizontal activo
       if (e.beamActive && e.beamTimer > 0) {
-        const alpha = Math.min(1, e.beamTimer * 2);
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = '#ffd700';
-        ctx.fillRect(0, e.beamY - 3, this.room.width, 6);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, e.beamY - 1, this.room.width, 2);
+        ctx.globalAlpha = Math.min(1, e.beamTimer * 2);
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(e.beamX, e.beamY);
+        ctx.lineTo(e.beamX + e.beamLength, e.beamY);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(e.beamX, e.beamY);
+        ctx.lineTo(e.beamX + e.beamLength, e.beamY);
+        ctx.stroke();
         ctx.globalAlpha = 1;
       }
     }
+    ctx.lineWidth = 1;
 
     for (const pr of this.projectiles) {
       ctx.fillStyle = pr.color || (pr.friendly
@@ -848,7 +870,24 @@ export class Game {
           : pr.poison
             ? '#7ddfa1'
             : '#ff9a3c');
-      ctx.fillRect(pr.x, pr.y, pr.w, pr.h);
+      if (pr.shape === 'orb') {
+        ctx.beginPath();
+        ctx.arc(pr.x + pr.w / 2, pr.y + pr.h / 2, pr.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.shape === 'knife') {
+        ctx.save();
+        ctx.translate(pr.x + pr.w / 2, pr.y + pr.h / 2);
+        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        ctx.beginPath();
+        ctx.moveTo(pr.w / 2, 0);
+        ctx.lineTo(-pr.w / 2, -pr.h / 2);
+        ctx.lineTo(-pr.w / 2, pr.h / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillRect(pr.x, pr.y, pr.w, pr.h);
+      }
     }
 
     this.drawPlayer(ctx);

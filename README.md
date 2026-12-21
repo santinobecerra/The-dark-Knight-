@@ -28,7 +28,7 @@ npm start          # python3 -m http.server 8000
 ## Tests
 
 ```bash
-npm test           # node --test (97 tests)
+npm test           # node --test (101 tests)
 ```
 
 ## Estructura
@@ -40,9 +40,9 @@ src/core/math.js      AABB, clamp, overlaps
 src/game/physics.js   Colisiones solids + plataformas one-way + drop-through
 src/game/player.js    Iri: movimiento, salto variable, ataque, daño, brasa
 src/game/enemy.js     19 enemigos con IA propia (patrulla, vuelo, veneno, espectros, élites)
-src/game/boss.js      12 jefes: principales, opcionales, secretos y finales
+src/game/boss.js      13 jefes: principales, opcionales, secretos y finales
 src/game/amulets.js   Catálogo de 25 amuletos con efectos reales y ranuras limitadas
-src/game/rooms.js     Datos de salas (121 en 9 regiones) + rooms-more.js
+src/game/rooms.js     Datos de salas (122 en 9 regiones) + rooms-more.js
 src/game/game.js      Gestor: salas, cámara, combate, partículas, HUD, guardado
 test/game.test.mjs    Tests automatizados
 MASTER_GAME_DATABASE  Registro maestro de diseño e implementación
@@ -72,7 +72,8 @@ docs/                 Biblias de diseño por fase
 - Habilidades Golpe de Poder y Desliz (conducto bajo), enemigos Corredor y Bombero, jefe secreto Vacío Menor, amuleto Vicio del Vacío y 5 salas nuevas (51 totales).
 - Arena de desafío por ondas, minijuego de blancos, tienda de filo, enemy Centella, 2 NPC, 2 amuletos y 9 salas nuevas (60 totales).
 - 15 salas nuevas (75 totales), 3 habilidades, 3 enemigos, 2 jefes secretos, 3 NPC, 4 amuletos y coleccionables completos (40/40).
-- Mundo expandido: 121 salas en 9 regiones (Nido 20, Ciénaga 16, Archivo 16, Umbral 16, Forjas 13, Mirallamas 12, Corona 12, Jardín 11, Mente 5), 19 enemigos, 12 jefes, 15 NPC, 14 habilidades, 25 amuletos y 40 bancas — todo el contenido de progresión es obtenible en el mapa.
+- Mundo expandido: 122 salas en 9 regiones (Nido 20, Ciénaga 16, Archivo 16, Umbral 16, Forjas 13, Mirallamas 12, Corona 13, Jardín 11, Mente 5), 19 enemigos, 13 jefes, 15 NPC, 14 habilidades, 25 amuletos y 41 bancas — todo el contenido de progresión es obtenible en el mapa.
+- Jefe opcional Seraph, el Dios Angelical: alas doradas y blancas, plumas, corona de tres puntas y corazón negro con dos ojos amarillos; combina cuchillas curvadas, rayos intermitentes, barrido horizontal y bolas homing secuenciales.
 - Nuevos sistemas probados: Agarre de Saliente, Contratque (paro y contraataque), Rebotaje sobre enemigos, blancos y projétiles, jefa opcional Madre del Vacío (3 fases, invoca espectros).
-- 97 tests automatizados: física, combate, jefes, amuletos, mapa (salidas/spawns), carga de todas las salas y obtenibilidad de TODO el contenido de progresión.
+- 101 tests automatizados: física, combate, jefes, amuletos, mapa (salidas/spawns), carga de todas las salas y obtenibilidad de TODO el contenido de progresión.
 - Pendiente según fases: más movimientos y habilidades, enemigos/NPC restantes hasta los objetivos, jefes restantes, audio y contenido, pulido gráfico y balance.

@@ -1618,7 +1618,6 @@ Object.assign(ROOM_DEFS_MORE, {
     ],
     exits: [side(0, 180, 'mente_cara', 'right')],
   }),
-  // ---------- JEFE OPCIONAL: SERAPH, EL DIOS ANGELICAL ----------
   corona_seraph: room('corona_seraph', CORONA, 'Trono del Serafín', 640, 270, {
     bench: { x: 60, y: 224, w: 16, h: 16 },
     platforms: [

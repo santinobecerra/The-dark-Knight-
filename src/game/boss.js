@@ -1,5 +1,5 @@
 import { moveBody } from './physics.js';
-import { sign, clamp } from '../core/math.js';
+import { sign, clamp, segmentIntersectsRect } from '../core/math.js';
 import { createEnemy } from './enemy.js';
 
 // Los jefes opcionales (Coleccionista, Titán) reutilizan createEnemy.
@@ -1316,17 +1316,6 @@ export class MadreVacio {
   }
 }
 
-/**
- * Seraph, el Dios Angelical: jefe opcional de alas doradas y blancas.
- * Flota en el centro de la arena. Tiene 4 ataques especiales:
- * 1. Cuchillas curvadas: 8 proyectiles que viajan en trayectorias curvas.
- * 2. Rayos de luz: 8 líneas negras de advertencia se transforman en rayos
- *    que aparecen/desaparecen durante 5 segundos, cambiando de posición.
- * 3. Rayo horizontal: un haz de luz que atraviesa toda la pantalla.
- * 4. Bolas homing: energía que sigue al jugador por 3 segundos,
- *    apareciendo una bola a la vez.
- * Fases: 1 (100-50% hp), 2 (50-0% hp, más rápido).
- */
 export class Seraph {
   constructor(x, y) {
     this.id = 'seraph_dios';
@@ -1353,21 +1342,21 @@ export class Seraph {
     this.hitWallDir = 0;
     this.phase = 1;
     this.t = 0;
-    this.state = 'idle';
-    this.timer = 2;
-    this.attackIndex = 0;
-    this.curvedKnifeTimer = 3;
-    this.warningTimer = 5;
-    this.horizontalBeamTimer = 4;
-    this.homingOrbTimer = 3.5;
-    this.activeWarningLines = [];
-    this.warningPhase = 'none'; // none, warning, active
+    this.curvedKnifeTimer = 2;
+    this.warningTimer = 4;
+    this.warningLines = [];
+    this.warningPhase = 'none';
     this.warningPhaseTimer = 0;
+    this.horizontalBeamTimer = 3;
     this.beamActive = false;
+    this.beamX = 0;
     this.beamY = 0;
+    this.beamDirection = 1;
+    this.beamLength = 90;
+    this.beamSpeed = 220;
     this.beamTimer = 0;
-    this.homingOrbs = [];
-    this.homingOrbIndex = 0;
+    this.homingOrbTimer = 1;
+    this.homingOrb = null;
   }
 
   get hurtbox() {
@@ -1385,25 +1374,154 @@ export class Seraph {
     return true;
   }
 
+  randomTarget(room) {
+    return {
+      x: 24 + Math.random() * Math.max(1, room.width - 48),
+      y: 24 + Math.random() * Math.max(1, room.height - 48),
+    };
+  }
+
+  startWarning(room) {
+    this.warningPhase = 'warning';
+    this.warningPhaseTimer = 1;
+    this.warningLines = Array.from({ length: 8 }, () => ({
+      ...this.randomTarget(room),
+      visible: false,
+      timer: 0,
+    }));
+  }
+
+  updateWarning(dt, room, player) {
+    if (this.warningPhase === 'none') {
+      this.warningTimer -= dt;
+      if (this.warningTimer <= 0) this.startWarning(room);
+      return;
+    }
+
+    this.warningPhaseTimer -= dt;
+    if (this.warningPhase === 'warning') {
+      if (this.warningPhaseTimer <= 0) {
+        this.warningPhase = 'active';
+        this.warningPhaseTimer = 5;
+        for (const line of this.warningLines) {
+          line.visible = true;
+          line.timer = 0.5 + Math.random() * 1.5;
+        }
+      }
+      return;
+    }
+
+    const originX = this.x + this.w / 2;
+    const originY = this.y + this.h / 2;
+    for (const line of this.warningLines) {
+      line.timer -= dt;
+      if (line.timer <= 0) {
+        line.visible = !line.visible;
+        if (line.visible) {
+          line.timer = 0.65 + Math.random() * 0.85;
+        } else {
+          const target = this.randomTarget(room);
+          line.x = target.x;
+          line.y = target.y;
+          line.timer = 0.25 + Math.random() * 0.45;
+        }
+      }
+      if (
+        line.visible &&
+        segmentIntersectsRect(originX, originY, line.x, line.y, player)
+      ) {
+        player.hurt(1, this.x);
+      }
+    }
+
+    if (this.warningPhaseTimer <= 0) {
+      this.warningPhase = 'none';
+      this.warningLines = [];
+      this.warningTimer = this.phase === 2 ? 4 : 6;
+    }
+  }
+
+  updateBeam(dt, room, player) {
+    if (!this.beamActive) {
+      this.horizontalBeamTimer -= dt;
+      if (this.horizontalBeamTimer > 0) return;
+      this.beamActive = true;
+      this.beamY = 40 + Math.random() * Math.max(1, room.height - 80);
+      this.beamDirection = Math.random() < 0.5 ? 1 : -1;
+      this.beamX = this.beamDirection === 1 ? -this.beamLength : room.width;
+      this.beamTimer = (room.width + this.beamLength) / this.beamSpeed;
+      this.horizontalBeamTimer = this.phase === 2 ? 3 : 5;
+    }
+
+    this.beamTimer -= dt;
+    this.beamX += this.beamDirection * this.beamSpeed * dt;
+    if (
+      segmentIntersectsRect(
+        this.beamX,
+        this.beamY,
+        this.beamX + this.beamLength,
+        this.beamY,
+        player
+      )
+    ) {
+      player.hurt(1, this.x);
+    }
+    if (
+      this.beamTimer <= 0 ||
+      this.beamX > room.width ||
+      this.beamX + this.beamLength < 0
+    ) {
+      this.beamActive = false;
+    }
+  }
+
+  updateHoming(dt, player, game) {
+    if (
+      this.homingOrb &&
+      (!game.projectiles.includes(this.homingOrb) || this.homingOrb.life <= 0)
+    ) {
+      this.homingOrb = null;
+    }
+    if (this.homingOrb) return;
+
+    this.homingOrbTimer -= dt;
+    if (this.homingOrbTimer > 0) return;
+    this.homingOrb = game.spawnProjectile(
+      this.x + this.w / 2,
+      this.y + this.h / 2,
+      0,
+      0,
+      1,
+      false,
+      false,
+      false,
+      {
+        homing: true,
+        target: player,
+        life: 3,
+        w: 6,
+        h: 6,
+        color: '#ffffff',
+        shape: 'orb',
+      }
+    );
+    this.homingOrbTimer = 0;
+  }
+
   update(dt, room, player, game) {
     if (this.dead) return;
     this.stun = Math.max(0, this.stun - dt);
     this.phase = this.hp <= this.maxHp / 2 ? 2 : 1;
     this.t += dt;
-    // Flotar suavemente
     this.y = this.homeY + Math.sin(this.t * 1.2) * 8;
 
     if (this.stun > 0 || !player || player.dead || !game) return;
 
-    const speedMult = this.phase === 2 ? 1.5 : 1;
-
-    // Moverse lentamente hacia el jugador horizontalmente
     this.x = clamp(this.x + sign(player.x - this.x) * 15 * dt, 20, room.width - this.w - 20);
 
-    // Ataque 1: Cuchillas curvadas (8 proyectiles en trayectoria curva)
     this.curvedKnifeTimer -= dt;
     if (this.curvedKnifeTimer <= 0) {
-      this.curvedKnifeTimer = (this.phase === 2 ? 2 : 3) / speedMult;
+      this.curvedKnifeTimer = this.phase === 2 ? 1.5 : 3;
       const baseAngle = Math.atan2(player.y - this.y, player.x - this.x);
       for (let i = 0; i < 8; i++) {
         const angle = baseAngle + (i - 3.5) * 0.2;
@@ -1416,101 +1534,14 @@ export class Seraph {
           false,
           false,
           false,
-          { curve: 1.5, color: '#ffd700' } // dorado, curva leve
+          { curve: 1.5, color: '#ffd700', shape: 'knife', w: 6, h: 4 }
         );
       }
     }
 
-    // Ataque 2: Rayos de luz con advertencia (8 líneas negras)
-    this.warningTimer -= dt;
-    if (this.warningTimer <= 0 && this.warningPhase === 'none') {
-      this.warningTimer = (this.phase === 2 ? 4 : 6) / speedMult;
-      this.warningPhase = 'warning';
-      this.warningPhaseTimer = 1; // 1 segundo de advertencia
-      this.activeWarningLines = [];
-      // Generar 8 posiciones aleatorias
-      for (let i = 0; i < 8; i++) {
-        this.activeWarningLines.push({
-          x: 40 + Math.random() * (room.width - 80),
-          y: 40 + Math.random() * (room.height - 80),
-          active: false,
-          life: 0,
-        });
-      }
-    }
-
-    if (this.warningPhase === 'warning') {
-      this.warningPhaseTimer -= dt;
-      if (this.warningPhaseTimer <= 0) {
-        this.warningPhase = 'active';
-        this.warningPhaseTimer = 5; // 5 segundos activos
-        // Activar los rayos
-        for (const line of this.activeWarningLines) {
-          line.active = true;
-          line.life = 5;
-        }
-      }
-    } else if (this.warningPhase === 'active') {
-      this.warningPhaseTimer -= dt;
-      // Los rayos cambian de posición cada vez que "desaparecen"
-      for (const line of this.activeWarningLines) {
-        line.life -= dt;
-        if (line.life <= 0) {
-          // Reaparecer en nueva posición
-          line.x = 40 + Math.random() * (room.width - 80);
-          line.y = 40 + Math.random() * (room.height - 80);
-          line.life = 1 + Math.random() * 2;
-          line.active = true;
-        }
-      }
-      if (this.warningPhaseTimer <= 0) {
-        this.warningPhase = 'none';
-        this.activeWarningLines = [];
-      }
-    }
-
-    // Ataque 3: Rayo horizontal que atraviesa la pantalla
-    this.horizontalBeamTimer -= dt;
-    if (this.horizontalBeamTimer <= 0 && !this.beamActive) {
-      this.horizontalBeamTimer = (this.phase === 2 ? 3 : 5) / speedMult;
-      this.beamActive = true;
-      this.beamY = 40 + Math.random() * (room.height - 80);
-      this.beamTimer = 1.5; // 1.5 segundos de haz
-    }
-
-    if (this.beamActive) {
-      this.beamTimer -= dt;
-      // Dañar al jugador si está en la línea del haz
-      if (player.y + player.h > this.beamY - 4 && player.y < this.beamY + 4) {
-        if (player.hurt(1, this.x)) {
-          // daemon damage applied
-        }
-      }
-      if (this.beamTimer <= 0) {
-        this.beamActive = false;
-      }
-    }
-
-    // Ataque 4: Bolas homing que siguen al jugador
-    this.homingOrbTimer -= dt;
-    if (this.homingOrbTimer <= 0) {
-      this.homingOrbTimer = (this.phase === 2 ? 2.5 : 4) / speedMult;
-      // Crear una bola homing
-      const orb = {
-        x: this.x + this.w / 2,
-        y: this.y + this.h / 2,
-        w: 6,
-        h: 6,
-        vx: 0,
-        vy: 0,
-        damage: 1,
-        life: 3, // 3 segundos de seguimiento
-        homing: true,
-        target: player,
-        color: '#ffffff',
-      };
-      game.projectiles.push(orb);
-    }
+    this.updateWarning(dt, room, player);
+    this.updateBeam(dt, room, player);
+    this.updateHoming(dt, player, game);
   }
 }
 
