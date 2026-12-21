@@ -1580,7 +1580,7 @@ Object.assign(ROOM_DEFS_MORE, {
         ],
       },
     ],
-    exits: [side(0, 180, 'corona_vacio', 'right'), side(464, 180, 'corona_hilo', 'left'), side(464, 60, 'corona_seraph', 'left')],
+    exits: [side(0, 180, 'corona_vacio', 'right'), side(464, 180, 'corona_hilo', 'left')],
   }),
   corona_hilo: room('corona_hilo', CORONA, 'Hilo Perdido', 480, 270, {
     enemies: [{ type: 'arcana', x: 350, y: 100 }],
@@ -1617,35 +1617,6 @@ Object.assign(ROOM_DEFS_MORE, {
       },
     ],
     exits: [side(0, 180, 'mente_cara', 'right')],
-  }),
-  // ---------- JEFE OPCIONAL: SERAPH, EL DIOS ANGELICAL ----------
-  corona_seraph: room('corona_seraph', CORONA, 'Trono del Serafín', 640, 270, {
-    bench: { x: 60, y: 224, w: 16, h: 16 },
-    platforms: [
-      { x: 120, y: 190, w: 60, h: 6 },
-      { x: 460, y: 190, w: 60, h: 6 },
-      { x: 280, y: 150, w: 80, h: 6 },
-    ],
-    enemies: [],
-    boss: { type: 'seraph', x: 320, y: 100 },
-    pickups: [
-      {
-        id: 'relic',
-        relId: 'frag_seraph',
-        x: 560,
-        y: 224,
-        w: 10,
-        h: 10,
-        text: 'Reliquia: «Pluma del Dios Caído: el cielo tiene dientes.»',
-      },
-    ],
-    lore: [
-      {
-        x: 200, y: 180, w: 12, h: 16,
-        text: '«El Serafín guarda el trono con ocho cuchillas y ocho rayos. Su corazón es un vacío con dos ojos de oro.»',
-      },
-    ],
-    exits: [side(0, 180, 'corona_ojo2', 'right')],
   }),
 });
 
