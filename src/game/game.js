@@ -149,19 +149,23 @@ export class Game {
     }
   }
 
-  spawnProjectile(x, y, vx, vy, damage, poison = false, tinta = false, friendly = false) {
+  spawnProjectile(x, y, vx, vy, damage, poison = false, tinta = false, friendly = false, options = {}) {
     this.projectiles.push({
       x,
       y,
-      w: 4,
-      h: 4,
+      w: options.w || 4,
+      h: options.h || 4,
       vx,
       vy,
       damage,
-      life: friendly ? 1.2 : 3,
+      life: options.life || (friendly ? 1.2 : 3),
       poison,
       tinta,
       friendly,
+      curve: options.curve || 0,
+      homing: options.homing || false,
+      color: options.color || null,
+      target: options.target || null,
     });
   }
 
@@ -373,6 +377,25 @@ export class Game {
     for (const pr of this.projectiles) {
       if (pr.poison) pr.vy += 400 * dt;
       if (pr.gravity) pr.vy += pr.gravity * dt;
+      // Trayectoria curva: rotar la velocidad
+      if (pr.curve) {
+        const angle = pr.curve * dt;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const newVx = pr.vx * cos - pr.vy * sin;
+        const newVy = pr.vx * sin + pr.vy * cos;
+        pr.vx = newVx;
+        pr.vy = newVy;
+      }
+      // Homing: seguir al objetivo
+      if (pr.homing && pr.target && !pr.target.dead) {
+        const dx = pr.target.x + pr.target.w / 2 - (pr.x + pr.w / 2);
+        const dy = pr.target.y + pr.target.h / 2 - (pr.y + pr.h / 2);
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const speed = 80;
+        pr.vx = (dx / dist) * speed;
+        pr.vy = (dy / dist) * speed;
+      }
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       pr.life -= dt;
@@ -690,6 +713,7 @@ export class Game {
       else if (e.type === 'arcana') color = '#b9a7ff';
       else if (e.type === 'morsa') color = '#8a7fb8';
       else if (e.type === 'madrevacio') color = e.phase === 3 ? '#3a2430' : '#6a5acd';
+      else if (e.type === 'seraph') color = '#fff8e7';
       else if (e.type === 'madre') color = e.phase === 2 ? '#a4d65a' : '#6a9a3a';
       else if (e.type === 'cantora') color = e.phase === 2 ? '#8ab8f0' : '#5a8ad0';
       else if (e.type === 'forjador') color = e.phase === 2 ? '#c05a2e' : '#8a4a2e';
@@ -704,14 +728,126 @@ export class Game {
       ctx.fillRect(e.x + (e.vx >= 0 ? e.w - 4 : 1), e.y + 2, 2, 2);
     }
 
+    // Renderizado detallado de Seraph, el Dios Angelical
+    for (const e of this.room.enemies) {
+      if (e.type !== 'seraph' || e.dead) continue;
+      const cx = e.x + e.w / 2;
+      const cy = e.y + e.h / 2;
+
+      // Alas angelicales (doradas y blancas)
+      ctx.fillStyle = '#ffd700';
+      // Ala izquierda
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 8);
+      ctx.lineTo(cx - 24, cy - 16);
+      ctx.lineTo(cx - 20, cy + 4);
+      ctx.closePath();
+      ctx.fill();
+      // Ala derecha
+      ctx.beginPath();
+      ctx.moveTo(cx + 4, cy - 8);
+      ctx.lineTo(cx + 24, cy - 16);
+      ctx.lineTo(cx + 20, cy + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Plumas blancas superpuestas
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 6);
+      ctx.lineTo(cx - 20, cy - 12);
+      ctx.lineTo(cx - 16, cy + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 4, cy - 6);
+      ctx.lineTo(cx + 20, cy - 12);
+      ctx.lineTo(cx + 16, cy + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Corona de tres puntas (dorada)
+      ctx.fillStyle = '#ffd700';
+      const crownY = e.y - 6;
+      // Punta central
+      ctx.beginPath();
+      ctx.moveTo(cx - 3, crownY + 6);
+      ctx.lineTo(cx, crownY - 4);
+      ctx.lineTo(cx + 3, crownY + 6);
+      ctx.closePath();
+      ctx.fill();
+      // Punta izquierda
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, crownY + 6);
+      ctx.lineTo(cx - 6, crownY);
+      ctx.lineTo(cx - 4, crownY + 6);
+      ctx.closePath();
+      ctx.fill();
+      // Punta derecha
+      ctx.beginPath();
+      ctx.moveTo(cx + 4, crownY + 6);
+      ctx.lineTo(cx + 6, crownY);
+      ctx.lineTo(cx + 8, crownY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Corazón completamente negro en la cara
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(cx, e.y + 12, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dos ojos amarillos dentro del corazón negro
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(cx - 3, e.y + 10, 2, 2);
+      ctx.fillRect(cx + 1, e.y + 10, 2, 2);
+    }
+
+    // Renderizado de líneas de advertencia (negras) y rayos activos
+    for (const e of this.room.enemies) {
+      if (e.type !== 'seraph' || e.dead) continue;
+      if (e.warningPhase === 'warning' || e.warningPhase === 'active') {
+        for (const line of e.activeWarningLines) {
+          if (e.warningPhase === 'warning') {
+            // Línea negra de advertencia
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(line.x - 1, line.y - 20, 2, 40);
+            ctx.fillRect(line.x - 20, line.y - 1, 40, 2);
+          } else if (e.warningPhase === 'active' && line.active && line.life > 0) {
+            // Rayo de luz dorado/blanco
+            const alpha = Math.min(1, line.life);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#ffd700';
+            ctx.fillRect(line.x - 2, line.y - 24, 4, 48);
+            ctx.fillRect(line.x - 24, line.y - 2, 48, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(line.x - 1, line.y - 20, 2, 40);
+            ctx.fillRect(line.x - 20, line.y - 1, 40, 2);
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+
+      // Rayo horizontal activo
+      if (e.beamActive && e.beamTimer > 0) {
+        const alpha = Math.min(1, e.beamTimer * 2);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#ffd700';
+        ctx.fillRect(0, e.beamY - 3, this.room.width, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, e.beamY - 1, this.room.width, 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+
     for (const pr of this.projectiles) {
-      ctx.fillStyle = pr.friendly
+      ctx.fillStyle = pr.color || (pr.friendly
         ? '#ffd9a0'
         : pr.tinta
           ? '#3a2a4a'
           : pr.poison
             ? '#7ddfa1'
-            : '#ff9a3c';
+            : '#ff9a3c');
       ctx.fillRect(pr.x, pr.y, pr.w, pr.h);
     }
 
